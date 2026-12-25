@@ -1,0 +1,42 @@
+name: Build Dastyar Khodro for n8n server
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/build-server-web.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dastyar-server-web
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Resolve packages
+        working-directory: mobile
+        run: flutter pub get
+      - name: Build Web
+        working-directory: mobile
+        run: flutter build web --release --base-href /khodro/ --no-web-resources-cdn --pwa-strategy=none --dart-define=API_BASE_URL=https://n8n.mtnikmaram.ir/khodro-api/api/v1
+      - name: Publish build for server
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: server-web-build
+          publish_dir: mobile/build/web
+          force_orphan: true
+          commit_message: 'deploy: publish web build for n8n server'
