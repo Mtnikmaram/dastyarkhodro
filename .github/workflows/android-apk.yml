@@ -1,0 +1,51 @@
+name: Build Dastyar Khodro Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/android-apk.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dastyar-android-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Install dependencies
+        working-directory: mobile
+        run: flutter pub get
+      - name: Build release APK
+        working-directory: mobile
+        run: flutter build apk --release --dart-define=API_BASE_URL=https://khodro.mtnikmaram.ir/api/v1
+      - name: Prepare distributable
+        run: |
+          mkdir -p dist
+          cp mobile/build/app/outputs/flutter-apk/app-release.apk dist/dastyar-khodro.apk
+          sha256sum dist/dastyar-khodro.apk > dist/SHA256SUMS.txt
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dastyar-khodro-android-apk
+          path: dist/*
+          retention-days: 30
+      - name: Publish APK download branch
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: android-apk
+          publish_dir: dist
+          force_orphan: true
+          commit_message: 'release: publish Dastyar Khodro Android APK'
